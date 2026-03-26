@@ -207,7 +207,7 @@ class UinputBackend:
 
     def initialize_device(self):
         import fcntl
-        self.uinput_fd = os.open('/dev/uinput', os.O_WRONLY | os.O_NONBLOCK)
+        self.uinput_fd = os.open('/dev/uinput', os.O_WRONLY)
 
         # Enable key and synchronization events
         fcntl.ioctl(self.uinput_fd, self.UI_SET_EVBIT, self.EV_KEY)
@@ -234,10 +234,8 @@ class UinputBackend:
         time.sleep(0.1)
 
     def _emit(self, type, code, value):
-        t = time.time()
-        sec = int(t)
-        usec = int((t - sec) * 1000000)
-        event = struct.pack('llHHI', sec, usec, type, code, value)
+        # Using 0 for timestamps allows the kernel to use the current time
+        event = struct.pack('llHHI', 0, 0, type, code, value)
         os.write(self.uinput_fd, event)
 
     def _syn(self):
@@ -287,10 +285,13 @@ class UinputBackend:
         ctrl_code = self.KEY_CODES['KEY_LEFTCTRL']
         v_code = self.KEY_CODES['v']
         self._press_key(ctrl_code)
-        self._press_key(v_code)
         time.sleep(0.01)
+        self._press_key(v_code)
+        time.sleep(0.02)
         self._release_key(v_code)
+        time.sleep(0.01)
         self._release_key(ctrl_code)
+        time.sleep(0.01)
 
     def cleanup(self):
         if self.uinput_fd:
