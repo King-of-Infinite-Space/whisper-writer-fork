@@ -7,15 +7,17 @@ def play_wav(file_path):
     if not os.path.exists(file_path):
         return
     # Open the WAV file
-    with wave.open(file_path, 'rb') as wf:
+    with wave.open(file_path, "rb") as wf:
         # Create an interface to PortAudio
         p = pyaudio.PyAudio()
 
         # Open a .Stream object to write the WAV file to
-        stream = p.open(format=p.get_format_from_width(wf.getsampwidth()),
-                        channels=wf.getnchannels(),
-                        rate=wf.getframerate(),
-                        output=True)
+        stream = p.open(
+            format=p.get_format_from_width(wf.getsampwidth()),
+            channels=wf.getnchannels(),
+            rate=wf.getframerate(),
+            output=True,
+        )
 
         # Read data in chunks
         chunk_size = 1024

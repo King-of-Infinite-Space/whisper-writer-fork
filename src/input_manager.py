@@ -43,8 +43,8 @@ class InputManager:
         self.active_backend: InputBackendBase | None = None
         self.shortcuts: Dict[str, KeyChord] = {}
         self.backend_classes: Dict[str, Type[InputBackendBase]] = {
-            'evdev': EvdevBackend,
-            'pynput': PynputBackend
+            "evdev": EvdevBackend,
+            "pynput": PynputBackend,
         }
         self.load_shortcuts()
         self.initialize_active_backend()
@@ -52,22 +52,24 @@ class InputManager:
     def load_shortcuts(self):
         active_profiles = ConfigManager.get_profiles(active_only=True)
         for profile in active_profiles:
-            profile_name = profile['name']
-            shortcut = ConfigManager.get_value('activation_key', profile_name)
+            profile_name = profile["name"]
+            shortcut = ConfigManager.get_value("activation_key", profile_name)
             keys = self.parse_key_combination(shortcut)
             self.shortcuts[profile_name] = KeyChord(keys)
 
     def initialize_active_backend(self):
-        preferred_backend = ConfigManager.get_value('global_options.input_backend')
+        preferred_backend = ConfigManager.get_value("global_options.input_backend")
 
-        if preferred_backend == 'auto' or preferred_backend not in self.backend_classes:
+        if preferred_backend == "auto" or preferred_backend not in self.backend_classes:
             self.select_auto_backend()
         else:
             try:
                 self.set_active_backend(self.backend_classes[preferred_backend])
             except ValueError:
-                print(f"Preferred backend '{preferred_backend}' failed to initialize. "
-                      f"Falling back to auto selection.")
+                print(
+                    f"Preferred backend '{preferred_backend}' failed to initialize. "
+                    f"Falling back to auto selection."
+                )
                 self.select_auto_backend()
 
     def select_auto_backend(self):
@@ -103,17 +105,19 @@ class InputManager:
         if self.active_backend:
             self.active_backend.stop()
 
-    def parse_key_combination(self, combination_string: str) -> Set[KeyCode | frozenset[KeyCode]]:
+    def parse_key_combination(
+        self, combination_string: str
+    ) -> Set[KeyCode | frozenset[KeyCode]]:
         """Parse a string representation of key combination into a set of KeyCodes."""
         keys = set()
         key_map = {
-            'CTRL': frozenset({KeyCode.CTRL_LEFT, KeyCode.CTRL_RIGHT}),
-            'SHIFT': frozenset({KeyCode.SHIFT_LEFT, KeyCode.SHIFT_RIGHT}),
-            'ALT': frozenset({KeyCode.ALT_LEFT, KeyCode.ALT_RIGHT}),
-            'META': frozenset({KeyCode.META_LEFT, KeyCode.META_RIGHT}),
+            "CTRL": frozenset({KeyCode.CTRL_LEFT, KeyCode.CTRL_RIGHT}),
+            "SHIFT": frozenset({KeyCode.SHIFT_LEFT, KeyCode.SHIFT_RIGHT}),
+            "ALT": frozenset({KeyCode.ALT_LEFT, KeyCode.ALT_RIGHT}),
+            "META": frozenset({KeyCode.META_LEFT, KeyCode.META_RIGHT}),
         }
 
-        for key in combination_string.upper().split('+'):
+        for key in combination_string.upper().split("+"):
             key = key.strip()
             if key in key_map:
                 keys.add(key_map[key])

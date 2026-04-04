@@ -1,5 +1,3 @@
-
-
 from abc import ABC, abstractmethod
 from enums import InputEvent, KeyCode
 

@@ -12,49 +12,50 @@ from event_bus import EventBus
 
 class OutputManager:
     """A class to simulate keyboard output using various methods."""
+
     def __init__(self, profile_name: str, event_bus: EventBus):
         """Initialize the OutputManager with the specified configuration."""
-        self.config = ConfigManager.get_section('post_processing', profile_name)
-        self.output_method = self.config.get('keyboard_simulator')
+        self.config = ConfigManager.get_section("post_processing", profile_name)
+        self.output_method = self.config.get("keyboard_simulator")
         self.dotool_process = None
         self.uinput_backend = None
 
-        if self.output_method == 'pynput' or self.output_method == 'pynput-pyperclip':
+        if self.output_method == "pynput" or self.output_method == "pynput-pyperclip":
             self.keyboard = PynputController()
-        elif self.output_method == 'dotool':
+        elif self.output_method == "dotool":
             self._initialize_dotool()
-        elif self.output_method == 'uinput' or self.output_method == 'uinput-pyperclip':
+        elif self.output_method == "uinput" or self.output_method == "uinput-pyperclip":
             self.uinput_backend = UinputBackend(self.config)
 
     def typewrite(self, text):
         """Simulate typing the given text with the specified interval between keystrokes."""
-        interval = self.config.get('writing_key_press_delay')
-        if self.output_method == 'pynput':
+        interval = self.config.get("writing_key_press_delay")
+        if self.output_method == "pynput":
             self._typewrite_pynput(text, interval)
-        elif self.output_method == 'pynput-pyperclip':
+        elif self.output_method == "pynput-pyperclip":
             self._typewrite_pynput_pyperclip(text)
-        elif self.output_method == 'ydotool':
+        elif self.output_method == "ydotool":
             self._typewrite_ydotool(text, interval)
-        elif self.output_method == 'dotool':
+        elif self.output_method == "dotool":
             self._typewrite_dotool(text, interval)
-        elif self.output_method == 'uinput':
+        elif self.output_method == "uinput":
             self.uinput_backend.typewrite(text, interval)
-        elif self.output_method == 'uinput-pyperclip':
+        elif self.output_method == "uinput-pyperclip":
             self._typewrite_uinput_pyperclip(text)
-        elif self.output_method == 'pyperclip':
+        elif self.output_method == "pyperclip":
             pyperclip.copy(text)
 
     def backspace(self, count: int):
         """Simulate pressing the backspace key 'count' times."""
-        if self.output_method == 'pynput':
+        if self.output_method == "pynput":
             self._backspace_pynput(count)
-        elif self.output_method == 'ydotool':
+        elif self.output_method == "ydotool":
             self._backspace_ydotool(count)
-        elif self.output_method == 'dotool':
+        elif self.output_method == "dotool":
             self._backspace_dotool(count)
-        elif self.output_method == 'uinput' or self.output_method == 'uinput-pyperclip':
+        elif self.output_method == "uinput" or self.output_method == "uinput-pyperclip":
             self.uinput_backend.backspace(count)
-        elif self.output_method == 'pyperclip':
+        elif self.output_method == "pyperclip":
             pass
 
     def _typewrite_pynput(self, text, interval):
@@ -84,8 +85,8 @@ class OutputManager:
 
         # Paste the text
         with self.keyboard.pressed(Key.ctrl):
-            self.keyboard.press('v')
-            self.keyboard.release('v')
+            self.keyboard.press("v")
+            self.keyboard.release("v")
 
     def _typewrite_uinput_pyperclip(self, text):
         """Simulate typing using uinput and pyperclip with clipboard verification."""
@@ -131,7 +132,9 @@ class OutputManager:
 
     def _initialize_dotool(self):
         """Initialize the dotool process for output simulation."""
-        self.dotool_process = subprocess.Popen("dotool", stdin=subprocess.PIPE, text=True)
+        self.dotool_process = subprocess.Popen(
+            "dotool", stdin=subprocess.PIPE, text=True
+        )
         assert self.dotool_process.stdin is not None
 
     def _terminate_dotool(self):
@@ -156,9 +159,9 @@ class OutputManager:
 
     def cleanup(self):
         """Perform cleanup operations, such as terminating the dotool process."""
-        if self.output_method == 'dotool':
+        if self.output_method == "dotool":
             self._terminate_dotool()
-        
+
         if self.uinput_backend:
             self.uinput_backend.cleanup()
             self.uinput_backend = None
@@ -167,7 +170,7 @@ class OutputManager:
 class UinputBackend:
     # Constants
     UINPUT_MAX_NAME_SIZE = 80
-    ABS_MAX = 0x3f
+    ABS_MAX = 0x3F
     ABS_CNT = ABS_MAX + 1
 
     UI_DEV_CREATE = 0x5501
@@ -180,21 +183,86 @@ class UinputBackend:
     SYN_REPORT = 0
 
     KEY_CODES = {
-        'a': 30, 'b': 48, 'c': 46, 'd': 32, 'e': 18, 'f': 33, 'g': 34, 'h': 35, 'i': 23,
-        'j': 36, 'k': 37, 'l': 38, 'm': 50, 'n': 49, 'o': 24, 'p': 25, 'q': 16, 'r': 19,
-        's': 31, 't': 20, 'u': 22, 'v': 47, 'w': 17, 'x': 45, 'y': 21, 'z': 44,
-        '0': 11, '1': 2, '2': 3, '3': 4, '4': 5, '5': 6, '6': 7, '7': 8, '8': 9, '9': 10,
-        ' ': 57, ',': 51, '.': 52, '-': 12, '=': 13, ';': 39, "'": 40, '\\': 43, '/': 53,
-        '[': 26, ']': 27, '`': 41, '?': 53, '!': 2, '@': 3, '#': 4, '$': 5, '%': 6, '^': 7,
-        '&': 8, '*': 9, '(': 10, ')': 11, '_': 12, '+': 13, '{': 26, '}': 27, '|': 43,
-        ':': 39, '"': 40, '<': 51, '>': 52, '~': 41,
-        'KEY_LEFTSHIFT': 42, 'KEY_RIGHTSHIFT': 54,
-        'KEY_LEFTCTRL': 29, 'KEY_RIGHTCTRL': 97,
-        'KEY_LEFTALT': 56, 'KEY_RIGHTALT': 100,
-        'KEY_LEFTMETA': 125, 'KEY_RIGHTMETA': 126,
-        'KEY_BACKSPACE': 14,
-        'KEY_CAPSLOCK': 58,
-        'KEY_F13': 183
+        "a": 30,
+        "b": 48,
+        "c": 46,
+        "d": 32,
+        "e": 18,
+        "f": 33,
+        "g": 34,
+        "h": 35,
+        "i": 23,
+        "j": 36,
+        "k": 37,
+        "l": 38,
+        "m": 50,
+        "n": 49,
+        "o": 24,
+        "p": 25,
+        "q": 16,
+        "r": 19,
+        "s": 31,
+        "t": 20,
+        "u": 22,
+        "v": 47,
+        "w": 17,
+        "x": 45,
+        "y": 21,
+        "z": 44,
+        "0": 11,
+        "1": 2,
+        "2": 3,
+        "3": 4,
+        "4": 5,
+        "5": 6,
+        "6": 7,
+        "7": 8,
+        "8": 9,
+        "9": 10,
+        " ": 57,
+        ",": 51,
+        ".": 52,
+        "-": 12,
+        "=": 13,
+        ";": 39,
+        "'": 40,
+        "\\": 43,
+        "/": 53,
+        "[": 26,
+        "]": 27,
+        "`": 41,
+        "?": 53,
+        "!": 2,
+        "@": 3,
+        "#": 4,
+        "$": 5,
+        "%": 6,
+        "^": 7,
+        "&": 8,
+        "*": 9,
+        "(": 10,
+        ")": 11,
+        "_": 12,
+        "+": 13,
+        "{": 26,
+        "}": 27,
+        "|": 43,
+        ":": 39,
+        '"': 40,
+        "<": 51,
+        ">": 52,
+        "~": 41,
+        "KEY_LEFTSHIFT": 42,
+        "KEY_RIGHTSHIFT": 54,
+        "KEY_LEFTCTRL": 29,
+        "KEY_RIGHTCTRL": 97,
+        "KEY_LEFTALT": 56,
+        "KEY_RIGHTALT": 100,
+        "KEY_LEFTMETA": 125,
+        "KEY_RIGHTMETA": 126,
+        "KEY_BACKSPACE": 14,
+        "KEY_CAPSLOCK": 58,
+        "KEY_F13": 183,
     }
 
     SHIFT_CHARS = '~!@#$%^&*()_+{}|:"<>?ABCDEFGHIJKLMNOPQRSTUVWXYZ'
@@ -202,12 +270,13 @@ class UinputBackend:
     def __init__(self, config):
         self.config = config
         self.uinput_fd = None
-        self.device_name = 'WhisperWriter Virtual Keyboard'.encode()
+        self.device_name = "WhisperWriter Virtual Keyboard".encode()
         self.initialize_device()
 
     def initialize_device(self):
         import fcntl
-        self.uinput_fd = os.open('/dev/uinput', os.O_WRONLY)
+
+        self.uinput_fd = os.open("/dev/uinput", os.O_WRONLY)
 
         # Enable key and synchronization events
         fcntl.ioctl(self.uinput_fd, self.UI_SET_EVBIT, self.EV_KEY)
@@ -218,14 +287,16 @@ class UinputBackend:
             fcntl.ioctl(self.uinput_fd, self.UI_SET_KEYBIT, i)
 
         # Create the device
-        device_struct = struct.pack('80sHHHHi' + 'i' * (self.ABS_CNT * 4),
-                                    self.device_name,
-                                    0x03,  # BUS_USB
-                                    0x1234,  # Vendor ID
-                                    0x5678,  # Product ID
-                                    0,  # Version
-                                    0,  # FF effects
-                                    *(0 for _ in range(self.ABS_CNT * 4)))  # Absolute axes info
+        device_struct = struct.pack(
+            "80sHHHHi" + "i" * (self.ABS_CNT * 4),
+            self.device_name,
+            0x03,  # BUS_USB
+            0x1234,  # Vendor ID
+            0x5678,  # Product ID
+            0,  # Version
+            0,  # FF effects
+            *(0 for _ in range(self.ABS_CNT * 4)),
+        )  # Absolute axes info
 
         os.write(self.uinput_fd, device_struct)
         fcntl.ioctl(self.uinput_fd, self.UI_DEV_CREATE)
@@ -235,7 +306,7 @@ class UinputBackend:
 
     def _emit(self, type, code, value):
         # Using 0 for timestamps allows the kernel to use the current time
-        event = struct.pack('llHHI', 0, 0, type, code, value)
+        event = struct.pack("llHHI", 0, 0, type, code, value)
         os.write(self.uinput_fd, event)
 
     def _syn(self):
@@ -261,29 +332,31 @@ class UinputBackend:
             return
 
         if shift_needed:
-            self._press_key(self.KEY_CODES['KEY_LEFTSHIFT'])
+            self._press_key(self.KEY_CODES["KEY_LEFTSHIFT"])
 
         self._press_key(key_code)
-        time.sleep(interval)  # Interval must be here to properly register shifted characters
+        time.sleep(
+            interval
+        )  # Interval must be here to properly register shifted characters
         self._release_key(key_code)
 
         if shift_needed:
-            self._release_key(self.KEY_CODES['KEY_LEFTSHIFT'])
+            self._release_key(self.KEY_CODES["KEY_LEFTSHIFT"])
 
     def typewrite(self, text, interval):
         for char in text:
             self._type_char(char, interval)
 
     def backspace(self, count: int):
-        backspace_code = self.KEY_CODES['KEY_BACKSPACE']
+        backspace_code = self.KEY_CODES["KEY_BACKSPACE"]
         for _ in range(count):
             self._press_key(backspace_code)
             time.sleep(0.005)  # Small delay between backspaces
             self._release_key(backspace_code)
 
     def paste(self):
-        ctrl_code = self.KEY_CODES['KEY_LEFTCTRL']
-        v_code = self.KEY_CODES['v']
+        ctrl_code = self.KEY_CODES["KEY_LEFTCTRL"]
+        v_code = self.KEY_CODES["v"]
         self._press_key(ctrl_code)
         time.sleep(0.01)
         self._press_key(v_code)
@@ -296,5 +369,6 @@ class UinputBackend:
     def cleanup(self):
         if self.uinput_fd:
             import fcntl
+
             fcntl.ioctl(self.uinput_fd, self.UI_DEV_DESTROY)
             os.close(self.uinput_fd)

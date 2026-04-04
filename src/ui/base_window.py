@@ -1,10 +1,17 @@
 from PyQt6.QtCore import Qt, QRectF
 from PyQt6.QtGui import QPainter, QBrush, QColor, QFont, QPainterPath, QGuiApplication
-from PyQt6.QtWidgets import QWidget, QLabel, QPushButton, QVBoxLayout, QHBoxLayout, QMainWindow
+from PyQt6.QtWidgets import (
+    QWidget,
+    QLabel,
+    QPushButton,
+    QVBoxLayout,
+    QHBoxLayout,
+    QMainWindow,
+)
 
 
 class BaseWindow(QMainWindow):
-    def __init__(self, title='Whisper Writer', width=240, height=120):
+    def __init__(self, title="Whisper Writer", width=240, height=120):
         """
         Initialize the base window.
         """
@@ -32,8 +39,8 @@ class BaseWindow(QMainWindow):
         title_bar_layout.setContentsMargins(0, 0, 0, 0)
 
         # Add the title label
-        title_label = QLabel('WhisperWriter')
-        title_label.setFont(QFont('Segoe UI', 12))
+        title_label = QLabel("WhisperWriter")
+        title_label.setFont(QFont("Segoe UI", 12))
         title_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         title_label.setStyleSheet("color: #404040;")
 
@@ -42,7 +49,7 @@ class BaseWindow(QMainWindow):
         close_button_layout = QHBoxLayout(close_button_widget)
         close_button_layout.setContentsMargins(0, 0, 0, 0)
 
-        close_button = QPushButton('×')
+        close_button = QPushButton("×")
         close_button.setFixedSize(25, 25)
         close_button.setStyleSheet("""
             QPushButton {
@@ -56,7 +63,9 @@ class BaseWindow(QMainWindow):
         """)
         close_button.clicked.connect(self.handleCloseButton)
 
-        close_button_layout.addWidget(close_button, alignment=Qt.AlignmentFlag.AlignRight)
+        close_button_layout.addWidget(
+            close_button, alignment=Qt.AlignmentFlag.AlignRight
+        )
 
         # Add widgets to the title bar layout
         title_bar_layout.addWidget(QWidget(), 1)  # Left spacer
@@ -87,7 +96,9 @@ class BaseWindow(QMainWindow):
         """
         if event.button() == Qt.MouseButton.LeftButton:
             self.is_dragging = True
-            self.start_position = event.globalPosition().toPoint() - self.frameGeometry().topLeft()
+            self.start_position = (
+                event.globalPosition().toPoint() - self.frameGeometry().topLeft()
+            )
             event.accept()
 
     def mouseMoveEvent(self, event):

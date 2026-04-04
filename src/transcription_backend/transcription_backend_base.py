@@ -15,8 +15,13 @@ class TranscriptionBackendBase(ABC):
         pass
 
     @abstractmethod
-    def transcribe_complete(self, audio_data: np.ndarray, sample_rate: int = 16000,
-                            channels: int = 1, language: str = 'auto') -> Dict[str, Any]:
+    def transcribe_complete(
+        self,
+        audio_data: np.ndarray,
+        sample_rate: int = 16000,
+        channels: int = 1,
+        language: str = "auto",
+    ) -> Dict[str, Any]:
         pass
 
     @abstractmethod
@@ -26,13 +31,14 @@ class TranscriptionBackendBase(ABC):
     def get_preferred_streaming_chunk_size(self) -> Optional[int]:
         return None
 
-    def process_stream(self, audio_queue: queue.Queue,
-                       stop_event: threading.Event) -> Generator[Dict[str, Any], None, None]:
+    def process_stream(
+        self, audio_queue: queue.Queue, stop_event: threading.Event
+    ) -> Generator[Dict[str, Any], None, None]:
         yield {
-            'raw_text': '',
-            'language': 'en',
-            'error': 'Streaming transcription is not supported by this backend.',
-            'is_utterance_end': True
+            "raw_text": "",
+            "language": "en",
+            "error": "Streaming transcription is not supported by this backend.",
+            "is_utterance_end": True,
         }
         # Consume the queue to prevent it from filling up
         while not stop_event.is_set():

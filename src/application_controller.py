@@ -22,6 +22,7 @@ class ApplicationController:
     and ensures proper cleanup of resources. Manages the lifecycle of recording sessions
     across different profiles and modes of operation.
     """
+
     def __init__(self, ui_manager, event_bus):
         """Initialize the ApplicationController with UI manager and event bus."""
         self.ui_manager = ui_manager
@@ -43,7 +44,7 @@ class ApplicationController:
         """Load and initialize active profiles from configuration."""
         active_profiles = ConfigManager.get_profiles(active_only=True)
         for profile in active_profiles:
-            profile_name = profile['name']
+            profile_name = profile["name"]
             profile_obj = Profile(profile_name, self.event_bus)
             self.active_profiles[profile_name] = profile_obj
 
@@ -53,7 +54,9 @@ class ApplicationController:
         self.event_bus.subscribe("shortcut_triggered", self.handle_shortcut)
         self.event_bus.subscribe("audio_discarded", self.handle_audio_discarded)
         self.event_bus.subscribe("recording_stopped", self.handle_recording_stopped)
-        self.event_bus.subscribe("transcription_complete", self.handle_transcription_complete)
+        self.event_bus.subscribe(
+            "transcription_complete", self.handle_transcription_complete
+        )
         self.event_bus.subscribe("config_changed", self.handle_config_change)
         self.event_bus.subscribe("close_app", self.close_application)
 
@@ -107,8 +110,10 @@ class ApplicationController:
         if profile:
             del self.session_profile_map[session_id]
 
-            if (profile.recording_mode == RecordingMode.CONTINUOUS and
-                    profile.name not in self.manually_stopped_profiles):
+            if (
+                profile.recording_mode == RecordingMode.CONTINUOUS
+                and profile.name not in self.manually_stopped_profiles
+            ):
                 self.start_recording(profile)
             else:
                 self.manually_stopped_profiles.discard(profile.name)
@@ -127,7 +132,7 @@ class ApplicationController:
 
     def run(self):
         """Run the main application loop and return the exit code."""
-        if ConfigManager.get_value('global_options.start_minimized'):
+        if ConfigManager.get_value("global_options.start_minimized"):
             self.ui_manager.handle_start_listening()
             # auto start listening
         else:
@@ -140,7 +145,8 @@ class ApplicationController:
     def start_core_components(self):
         """Initialize and start core components like InputManager and AudioManager."""
         self.ui_manager.status_update_mode = ConfigManager.get_value(
-            'global_options.status_update_mode')
+            "global_options.status_update_mode"
+        )
         self.input_manager = InputManager(self.event_bus)
         self.audio_manager = AudioManager(self.event_bus)
         self.macro_manager = MacroManager(self.event_bus)
@@ -153,15 +159,19 @@ class ApplicationController:
                 profile.transcription_manager.start()
             except RuntimeError as e:
                 initialization_error = str(e)
-                ConfigManager.log_print(f"Failed to start transcription manager for "
-                                        f"profile {profile.name}.\n{initialization_error}")
+                ConfigManager.log_print(
+                    f"Failed to start transcription manager for "
+                    f"profile {profile.name}.\n{initialization_error}"
+                )
                 break
 
         if initialization_error:
             self.cleanup()
             self.listening = False
-            error_message = (f"Failed to initialize transcription backend.\n"
-                             f"{initialization_error}\nPlease check your settings.")
+            error_message = (
+                f"Failed to initialize transcription backend.\n"
+                f"{initialization_error}\nPlease check your settings."
+            )
             self.ui_manager.show_settings_with_error(error_message)
         else:
             self.event_bus.emit("initialization_successful")

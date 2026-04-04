@@ -24,9 +24,12 @@ class FasterWhisperBackend(TranscriptionBackendBase):
     def initialize(self, options: Dict[str, Any]):
         try:
             from faster_whisper import WhisperModel
+
             self.WhisperModel = WhisperModel
         except ImportError:
-            raise RuntimeError("Failed to import faster_whisper. Make sure it's installed.")
+            raise RuntimeError(
+                "Failed to import faster_whisper. Make sure it's installed."
+            )
 
         self.config = options
         self._load_model()
@@ -35,79 +38,89 @@ class FasterWhisperBackend(TranscriptionBackendBase):
         self._initialized = True
 
     def _load_model(self):
-        ConfigManager.log_print('Creating Faster Whisper model...')
-        compute_type = self.config.get('compute_type', 'default')
-        model_path = self.config.get('model_path', '')
-        device = self.config.get('device', 'auto')
-        model_name = self.config.get('model', 'base')
+        ConfigManager.log_print("Creating Faster Whisper model...")
+        compute_type = self.config.get("compute_type", "default")
+        model_path = self.config.get("model_path", "")
+        device = self.config.get("device", "auto")
+        model_name = self.config.get("model", "base")
 
         if model_path:
             try:
-                ConfigManager.log_print(f'Loading model from: {model_path}')
-                self.model = self.WhisperModel(model_path,
-                                               device=device,
-                                               compute_type=compute_type,
-                                               download_root=None)
-                ConfigManager.log_print('Model loaded successfully from specified path.')
+                ConfigManager.log_print(f"Loading model from: {model_path}")
+                self.model = self.WhisperModel(
+                    model_path,
+                    device=device,
+                    compute_type=compute_type,
+                    download_root=None,
+                )
+                ConfigManager.log_print(
+                    "Model loaded successfully from specified path."
+                )
                 return
             except Exception as e:
-                ConfigManager.log_print(f'Error loading model from path: {e}')
-                ConfigManager.log_print('Falling back to online models...')
+                ConfigManager.log_print(f"Error loading model from path: {e}")
+                ConfigManager.log_print("Falling back to online models...")
 
         # If model_path is empty or failed to load, use online models
         try:
-            ConfigManager.log_print(f'Attempting to load {model_name} model...')
-            self.model = self.WhisperModel(model_name,
-                                           device=device,
-                                           compute_type=compute_type)
-            ConfigManager.log_print(f'{model_name.capitalize()} model loaded successfully.')
+            ConfigManager.log_print(f"Attempting to load {model_name} model...")
+            self.model = self.WhisperModel(
+                model_name, device=device, compute_type=compute_type
+            )
+            ConfigManager.log_print(
+                f"{model_name.capitalize()} model loaded successfully."
+            )
         except Exception as e:
-            ConfigManager.log_print(f'Error loading {model_name} model: {e}')
-            ConfigManager.log_print('Falling back to base model on CPU...')
+            ConfigManager.log_print(f"Error loading {model_name} model: {e}")
+            ConfigManager.log_print("Falling back to base model on CPU...")
             try:
-                self.model = self.WhisperModel('base',
-                                               device='cpu',
-                                               compute_type='default')
-                ConfigManager.log_print('Base model loaded successfully on CPU.')
+                self.model = self.WhisperModel(
+                    "base", device="cpu", compute_type="default"
+                )
+                ConfigManager.log_print("Base model loaded successfully on CPU.")
             except Exception as e:
                 raise RuntimeError(f"Failed to load any Whisper model. Last error: {e}")
 
-    def transcribe_complete(self, audio_data: np.ndarray, sample_rate: int = 16000,
-                            channels: int = 1, language: str = 'auto') -> Dict[str, Any]:
+    def transcribe_complete(
+        self,
+        audio_data: np.ndarray,
+        sample_rate: int = 16000,
+        channels: int = 1,
+        language: str = "auto",
+    ) -> Dict[str, Any]:
         if not self.model:
-            return {
-                'raw_text': '',
-                'language': 'en',
-                'error': 'Model not initialized.'
-            }
+            return {"raw_text": "", "language": "en", "error": "Model not initialized."}
 
         try:
             audio_data = self._normalize_audio(audio_data)
             segments, info = self.model.transcribe(
                 audio=audio_data,
-                language=language if language != 'auto' else None,
-                initial_prompt=self.config.get('initial_prompt'),
-                condition_on_previous_text=self.config.get('condition_on_previous_text', True),
-                temperature=self.config.get('temperature', 0.0),
-                vad_filter=self.config.get('vad_filter', False),
+                language=language if language != "auto" else None,
+                initial_prompt=self.config.get("initial_prompt"),
+                condition_on_previous_text=self.config.get(
+                    "condition_on_previous_text", True
+                ),
+                temperature=self.config.get("temperature", 0.0),
+                vad_filter=self.config.get("vad_filter", False),
             )
 
-            transcription = ''.join([segment.text for segment in segments])
+            transcription = "".join([segment.text for segment in segments])
 
             return {
-                'raw_text': transcription,
-                'language': info.language,
-                'error': '',
+                "raw_text": transcription,
+                "language": info.language,
+                "error": "",
             }
         except Exception as e:
             return {
-                'raw_text': '',
-                'language': 'en',
-                'error': f'Unexpected error during transcription: {e}'
+                "raw_text": "",
+                "language": "en",
+                "error": f"Unexpected error during transcription: {e}",
             }
 
-    def process_stream(self, audio_queue: queue.Queue,
-                       stop_event: threading.Event) -> Generator[Dict[str, Any], None, None]:
+    def process_stream(
+        self, audio_queue: queue.Queue, stop_event: threading.Event
+    ) -> Generator[Dict[str, Any], None, None]:
         """
         This method orchestrates the streaming transcription process. It continuously collects
         audio chunks from an input queue and processes them at regular intervals, as defined by
@@ -122,7 +135,7 @@ class FasterWhisperBackend(TranscriptionBackendBase):
         accumulated_chunks: List[np.ndarray] = []
         last_transcription_time = None
         sample_rate = None
-        min_transcription_interval = self.config.get('min_transcription_interval', 0.5)
+        min_transcription_interval = self.config.get("min_transcription_interval", 0.5)
         if min_transcription_interval < 0.2:
             min_transcription_interval = 0.2
 
@@ -133,13 +146,16 @@ class FasterWhisperBackend(TranscriptionBackendBase):
                     audio_data = audio_queue.get_nowait()
                     if audio_data is None:  # Sentinel value
                         if accumulated_chunks or self.current_utterance_buffer:
-                            yield from self._process_chunks(accumulated_chunks,
-                                                            sample_rate, is_final=True)
+                            yield from self._process_chunks(
+                                accumulated_chunks, sample_rate, is_final=True
+                            )
                         return
-                    accumulated_chunks.append(audio_data['audio_chunk'])
+                    accumulated_chunks.append(audio_data["audio_chunk"])
                     if sample_rate is None:
-                        sample_rate = audio_data['sample_rate']
-                        last_transcription_time = time.time()  # Initialize the time for chunk #1
+                        sample_rate = audio_data["sample_rate"]
+                        last_transcription_time = (
+                            time.time()
+                        )  # Initialize the time for chunk #1
                 except queue.Empty:
                     break
 
@@ -158,8 +174,9 @@ class FasterWhisperBackend(TranscriptionBackendBase):
             # Short sleep to prevent busy-waiting
             time.sleep(0.1)
 
-    def _process_chunks(self, new_chunks: List[np.ndarray], sample_rate: int,
-                        is_final: bool = False) -> Generator[Dict[str, Any], None, None]:
+    def _process_chunks(
+        self, new_chunks: List[np.ndarray], sample_rate: int, is_final: bool = False
+    ) -> Generator[Dict[str, Any], None, None]:
         """
         This method is responsible for processing a list of accumulated audio chunks. It extends
         the current utterance buffer with new chunks, normalizes the audio data, and then
@@ -177,11 +194,13 @@ class FasterWhisperBackend(TranscriptionBackendBase):
 
             segments, info = self.model.transcribe(
                 audio=audio_data,
-                language=self.config.get('language', None),
-                initial_prompt=self.config.get('initial_prompt'),
-                condition_on_previous_text=self.config.get('condition_on_previous_text', True),
-                temperature=self.config.get('temperature', 0.0),
-                vad_filter=self.config.get('vad_filter', True),
+                language=self.config.get("language", None),
+                initial_prompt=self.config.get("initial_prompt"),
+                condition_on_previous_text=self.config.get(
+                    "condition_on_previous_text", True
+                ),
+                temperature=self.config.get("temperature", 0.0),
+                vad_filter=self.config.get("vad_filter", True),
             )
 
             # Reset silent buffer
@@ -200,15 +219,16 @@ class FasterWhisperBackend(TranscriptionBackendBase):
                 return
 
             # Handle punctuation-based endpoint detection
-            yield from self._handle_punctuation_endpoint(info, segments_list, audio_data,
-                                                         sample_rate, is_final)
+            yield from self._handle_punctuation_endpoint(
+                info, segments_list, audio_data, sample_rate, is_final
+            )
 
         except Exception as e:
             yield {
-                'raw_text': '',
-                'language': 'en',
-                'error': f'Unexpected error during streaming transcription: {e}',
-                'is_utterance_end': True
+                "raw_text": "",
+                "language": "en",
+                "error": f"Unexpected error during streaming transcription: {e}",
+                "is_utterance_end": True,
             }
 
     def _handle_vad_silence(self, info, segments_list):
@@ -222,22 +242,26 @@ class FasterWhisperBackend(TranscriptionBackendBase):
             if info.duration_after_vad != self.last_vad_duration:
                 self.last_vad_duration = info.duration_after_vad
                 self.last_duration = info.duration
-            if info.duration - self.last_duration >= self.config.get('vad_silence_duration', 2.0):
+            if info.duration - self.last_duration >= self.config.get(
+                "vad_silence_duration", 2.0
+            ):
                 # Yield completed utterance due to silence
-                completed_text = ' '.join([seg.text for seg in segments_list])
+                completed_text = " ".join([seg.text for seg in segments_list])
                 # Reset buffer and VAD update time
                 self.current_utterance_buffer = []
                 self.last_vad_duration = 0.0
                 self.last_duration = 0.0
                 return {
-                    'raw_text': completed_text,
-                    'language': info.language,
-                    'error': '',
-                    'is_utterance_end': True
+                    "raw_text": completed_text,
+                    "language": info.language,
+                    "error": "",
+                    "is_utterance_end": True,
                 }
         return None
 
-    def _handle_punctuation_endpoint(self, info, segments_list, audio_data, sample_rate, is_final):
+    def _handle_punctuation_endpoint(
+        self, info, segments_list, audio_data, sample_rate, is_final
+    ):
         """
         This method analyzes the transcription segments to find natural endpoints based on
         punctuation and Whisper segmentation. It identifies the last segment that ends with
@@ -251,33 +275,39 @@ class FasterWhisperBackend(TranscriptionBackendBase):
 
         if endpoint_index is not None and endpoint_index < len(segments_list) - 1:
             # Yield completed utterance
-            completed_text = ' '.join([seg.text for seg in segments_list[:endpoint_index+1]])
+            completed_text = " ".join(
+                [seg.text for seg in segments_list[: endpoint_index + 1]]
+            )
             yield {
-                'raw_text': completed_text,
-                'language': info.language,
-                'error': '',
-                'is_utterance_end': True
+                "raw_text": completed_text,
+                "language": info.language,
+                "error": "",
+                "is_utterance_end": True,
             }
 
             # Update buffer
-            self._update_buffer(audio_data, segments_list[endpoint_index+1].start, sample_rate)
+            self._update_buffer(
+                audio_data, segments_list[endpoint_index + 1].start, sample_rate
+            )
 
             # Yield ongoing utterance
-            ongoing_utterance = ' '.join([seg.text for seg in segments_list[endpoint_index+1:]])
+            ongoing_utterance = " ".join(
+                [seg.text for seg in segments_list[endpoint_index + 1 :]]
+            )
         else:
             # No clear endpoint, yield entire transcription as ongoing
-            ongoing_utterance = ' '.join([seg.text for seg in segments_list])
+            ongoing_utterance = " ".join([seg.text for seg in segments_list])
 
         yield {
-            'raw_text': ongoing_utterance,
-            'language': info.language,
-            'error': '',
-            'is_utterance_end': is_final
+            "raw_text": ongoing_utterance,
+            "language": info.language,
+            "error": "",
+            "is_utterance_end": is_final,
         }
 
     def _find_utterance_endpoint(self, segments_list):
         for i in range(len(segments_list) - 2, -1, -1):
-            if segments_list[i].text.strip().endswith(('.', '!', '?')):
+            if segments_list[i].text.strip().endswith((".", "!", "?")):
                 return i
         return None
 

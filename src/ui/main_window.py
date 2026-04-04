@@ -6,7 +6,7 @@ from PyQt6.QtCore import pyqtSignal
 
 from ui.base_window import BaseWindow
 
-sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
 
 class MainWindow(BaseWindow):
@@ -18,20 +18,20 @@ class MainWindow(BaseWindow):
         """
         Initialize the main window.
         """
-        super().__init__('WhisperWriter', 320, 180)
+        super().__init__("WhisperWriter", 320, 180)
         self.initMainUI()
 
     def initMainUI(self):
         """
         Initialize the main user interface.
         """
-        start_btn = QPushButton('Start')
-        start_btn.setFont(QFont('Segoe UI', 10))
+        start_btn = QPushButton("Start")
+        start_btn.setFont(QFont("Segoe UI", 10))
         start_btn.setFixedSize(80, 40)
         start_btn.clicked.connect(self.start_pressed)
 
-        settings_btn = QPushButton('Settings')
-        settings_btn.setFont(QFont('Segoe UI', 10))
+        settings_btn = QPushButton("Settings")
+        settings_btn.setFont(QFont("Segoe UI", 10))
         settings_btn.setFixedSize(80, 40)
         settings_btn.clicked.connect(self.open_settings.emit)
 

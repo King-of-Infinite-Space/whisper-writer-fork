@@ -15,6 +15,7 @@ class UIManager:
     status) and the system tray icon. This class serves as the central point for UI-related
     operations and events.
     """
+
     def __init__(self, event_bus):
         """Initialize the UIManager with the event bus."""
         self.event_bus = event_bus
@@ -36,7 +37,9 @@ class UIManager:
         self.tray_icon.open_settings.connect(self.settings_window.show)
         self.tray_icon.close_app.connect(self.initiate_close)
         self.event_bus.subscribe("quit_application", self.quit_application)
-        self.event_bus.subscribe("profile_state_change", self.handle_profile_state_change)
+        self.event_bus.subscribe(
+            "profile_state_change", self.handle_profile_state_change
+        )
         self.event_bus.subscribe("transcription_error", self.show_error_message)
         self.event_bus.subscribe("initialization_successful", self.hide_main_window)
 
@@ -69,10 +72,7 @@ class UIManager:
             message = "Finished."
 
         self.tray_icon.tray_icon.showMessage(
-            "WhisperWriter Status",
-            message,
-            QIcon(),
-            3000
+            "WhisperWriter Status", message, QIcon(), 3000
         )
 
     def show_error_message(self, message):

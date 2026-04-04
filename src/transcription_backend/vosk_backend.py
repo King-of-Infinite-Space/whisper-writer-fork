@@ -23,28 +23,34 @@ class VoskBackend(TranscriptionBackendBase):
         self.config = options
         try:
             import vosk
+
             self.vosk = vosk
         except ImportError:
             raise RuntimeError("Failed to import vosk. Make sure it's installed.")
 
         try:
-            model_path = self.config.get('model_path', "model")
+            model_path = self.config.get("model_path", "model")
             self.model = self.vosk.Model(model_path)
-            sample_rate = self.config.get('sample_rate', 16000)
+            sample_rate = self.config.get("sample_rate", 16000)
             self.recognizer = self.vosk.KaldiRecognizer(self.model, sample_rate)
             ConfigManager.log_print("Vosk model initialized successfully.")
             self._initialized = True
         except Exception as e:
             raise RuntimeError(f"Failed to initialize Vosk model: {e}")
 
-    def transcribe_complete(self, audio_data: np.ndarray, sample_rate: int = 16000,
-                            channels: int = 1, language: str = 'auto') -> Dict[str, Any]:
+    def transcribe_complete(
+        self,
+        audio_data: np.ndarray,
+        sample_rate: int = 16000,
+        channels: int = 1,
+        language: str = "auto",
+    ) -> Dict[str, Any]:
         if not self.recognizer:
             return {
-                'raw_text': '',
-                'language': 'en',
-                'error': 'Recognizer not initialized',
-                'is_utterance_end': True
+                "raw_text": "",
+                "language": "en",
+                "error": "Recognizer not initialized",
+                "is_utterance_end": True,
             }
 
         # Ensure audio_data is in the correct format (16-bit PCM)
@@ -56,27 +62,28 @@ class VoskBackend(TranscriptionBackendBase):
             result = json.loads(self.recognizer.FinalResult())
 
             return {
-                'raw_text': result.get('text', ''),
-                'language': 'en',
-                'error': '',
-                'is_utterance_end': True
+                "raw_text": result.get("text", ""),
+                "language": "en",
+                "error": "",
+                "is_utterance_end": True,
             }
         except Exception as e:
             return {
-                'raw_text': '',
-                'language': 'en',
-                'error': f'Unexpected error during transcription: {e}',
-                'is_utterance_end': True
+                "raw_text": "",
+                "language": "en",
+                "error": f"Unexpected error during transcription: {e}",
+                "is_utterance_end": True,
             }
 
-    def process_stream(self, audio_queue: queue.Queue,
-                       stop_event: threading.Event) -> Generator[Dict[str, Any], None, None]:
+    def process_stream(
+        self, audio_queue: queue.Queue, stop_event: threading.Event
+    ) -> Generator[Dict[str, Any], None, None]:
         if not self.recognizer:
             yield {
-                'raw_text': '',
-                'language': 'en',
-                'error': 'Recognizer not initialized',
-                'is_utterance_end': True
+                "raw_text": "",
+                "language": "en",
+                "error": "Recognizer not initialized",
+                "is_utterance_end": True,
             }
             return
 
@@ -88,23 +95,27 @@ class VoskBackend(TranscriptionBackendBase):
                     if audio_data is None:  # Sentinel value
                         break
 
-                    audio_chunk = audio_data['audio_chunk']
+                    audio_chunk = audio_data["audio_chunk"]
                     # Ensure audio_chunk is in the correct format (16-bit PCM)
                     if audio_chunk.dtype != np.int16:
                         audio_chunk = (audio_chunk * 32767).astype(np.int16)
 
-                    is_utterance_end = self.recognizer.AcceptWaveform(audio_chunk.tobytes())
+                    is_utterance_end = self.recognizer.AcceptWaveform(
+                        audio_chunk.tobytes()
+                    )
                     if is_utterance_end:
                         result = json.loads(self.recognizer.Result())
                     else:
                         result = json.loads(self.recognizer.PartialResult())
                     yield {
-                        'raw_text': (result.get('partial', '')
-                                     if not is_utterance_end
-                                     else result.get('text', '')),
-                        'language': 'en',
-                        'error': '',
-                        'is_utterance_end': is_utterance_end
+                        "raw_text": (
+                            result.get("partial", "")
+                            if not is_utterance_end
+                            else result.get("text", "")
+                        ),
+                        "language": "en",
+                        "error": "",
+                        "is_utterance_end": is_utterance_end,
                     }
 
                 except queue.Empty:
@@ -113,10 +124,10 @@ class VoskBackend(TranscriptionBackendBase):
         except Exception as e:
             if not error_reported:
                 yield {
-                    'raw_text': '',
-                    'language': 'en',
-                    'error': f'Unexpected error during streaming transcription: {e}',
-                    'is_utterance_end': True
+                    "raw_text": "",
+                    "language": "en",
+                    "error": f"Unexpected error during streaming transcription: {e}",
+                    "is_utterance_end": True,
                 }
                 error_reported = True
 
@@ -124,18 +135,18 @@ class VoskBackend(TranscriptionBackendBase):
         try:
             final_result = json.loads(self.recognizer.FinalResult())
             yield {
-                'raw_text': final_result.get('text', ''),
-                'language': 'en',
-                'error': '',
-                'is_utterance_end': True
+                "raw_text": final_result.get("text", ""),
+                "language": "en",
+                "error": "",
+                "is_utterance_end": True,
             }
         except Exception as e:
             if not error_reported:
                 yield {
-                    'raw_text': '',
-                    'language': 'en',
-                    'error': f'Unexpected error during stream finalization: {e}',
-                    'is_utterance_end': True
+                    "raw_text": "",
+                    "language": "en",
+                    "error": f"Unexpected error during stream finalization: {e}",
+                    "is_utterance_end": True,
                 }
 
     def get_preferred_streaming_chunk_size(self):

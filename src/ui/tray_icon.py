@@ -15,16 +15,18 @@ class TrayIcon(QObject):
 
     def create_tray_icon(self):
         app = QApplication.instance()
-        self.tray_icon = QSystemTrayIcon(QIcon(os.path.join('assets', 'ww-logo-new.png')), app)
+        self.tray_icon = QSystemTrayIcon(
+            QIcon(os.path.join("assets", "ww-logo-new.png")), app
+        )
         self.tray_icon.setToolTip("Whisper Writer - Speech to Text")
 
         tray_menu = QMenu()
 
-        settings_action = QAction('Open Settings', app)
+        settings_action = QAction("Open Settings", app)
         settings_action.triggered.connect(self.open_settings.emit)
         tray_menu.addAction(settings_action)
 
-        exit_action = QAction('Exit', app)
+        exit_action = QAction("Exit", app)
         exit_action.triggered.connect(self.close_app.emit)
         tray_menu.addAction(exit_action)
 

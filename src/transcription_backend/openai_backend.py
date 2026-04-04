@@ -23,17 +23,21 @@ class OpenAIBackend(TranscriptionBackendBase):
         try:
             from openai import OpenAI
         except ImportError as e:
-            raise RuntimeError(f"Failed to import required modules: {e}. "
-                               f"Make sure OpenAI is installed.")
+            raise RuntimeError(
+                f"Failed to import required modules: {e}. "
+                f"Make sure OpenAI is installed."
+            )
 
         self.OpenAI = OpenAI
         self.config = options
-        api_key = self.config.get('api_key') or os.getenv('OPENAI_API_KEY')
-        base_url = self.config.get('base_url') or 'https://api.openai.com/v1'
+        api_key = self.config.get("api_key") or os.getenv("OPENAI_API_KEY")
+        base_url = self.config.get("base_url") or "https://api.openai.com/v1"
 
         if not api_key:
-            raise RuntimeError("OpenAI API key not found. "
-                               "Please set it in the configuration or as an environment variable.")
+            raise RuntimeError(
+                "OpenAI API key not found. "
+                "Please set it in the configuration or as an environment variable."
+            )
 
         try:
             self.client = self.OpenAI(api_key=api_key, base_url=base_url)
@@ -42,45 +46,58 @@ class OpenAIBackend(TranscriptionBackendBase):
         except Exception as e:
             raise RuntimeError(f"Failed to initialize OpenAI client: {e}")
 
-    def transcribe_complete(self, audio_data: np.ndarray, sample_rate: int = 16000,
-                            channels: int = 1, language: str = 'auto') -> Dict[str, Any]:
+    def transcribe_complete(
+        self,
+        audio_data: np.ndarray,
+        sample_rate: int = 16000,
+        channels: int = 1,
+        language: str = "auto",
+    ) -> Dict[str, Any]:
         if not self.client:
-            return {'raw_text': '', 'language': language, 'error': "OpenAI client not initialized"}
+            return {
+                "raw_text": "",
+                "language": language,
+                "error": "OpenAI client not initialized",
+            }
 
         # Prepare audio data
         try:
             audio_data = self._prepare_audio_data(audio_data, sample_rate, channels)
         except Exception as e:
-            return {'raw_text': '', 'language': language,
-                    'error': f"Error preparing audio data: {str(e)}"}
+            return {
+                "raw_text": "",
+                "language": language,
+                "error": f"Error preparing audio data: {str(e)}",
+            }
 
         # Convert numpy array to WAV file
         byte_io = io.BytesIO()
-        sf.write(byte_io, audio_data, 16000, format='wav')
+        sf.write(byte_io, audio_data, 16000, format="wav")
         byte_io.seek(0)
 
         try:
             response = self.client.audio.transcriptions.create(
-                model=self.config.get('model', 'whisper-1'),
-                file=('audio.wav', byte_io, 'audio/wav'),
-                language=language if language != 'auto' else None,
-                prompt=self.config.get('initial_prompt'),
-                temperature=self.config.get('temperature', 0.0),
+                model=self.config.get("model", "whisper-1"),
+                file=("audio.wav", byte_io, "audio/wav"),
+                language=language if language != "auto" else None,
+                prompt=self.config.get("initial_prompt"),
+                temperature=self.config.get("temperature", 0.0),
             )
             return {
-                'raw_text': response.text,
-                'language': language,  # OpenAI doesn't return detected language
-                'error': '',
+                "raw_text": response.text,
+                "language": language,  # OpenAI doesn't return detected language
+                "error": "",
             }
         except Exception as e:
             return {
-                'raw_text': '',
-                'language': language,
-                'error': f"OpenAI transcription failed: {str(e)}",
+                "raw_text": "",
+                "language": language,
+                "error": f"OpenAI transcription failed: {str(e)}",
             }
 
-    def _prepare_audio_data(self, audio_data: np.ndarray, sample_rate: int,
-                            channels: int) -> np.ndarray:
+    def _prepare_audio_data(
+        self, audio_data: np.ndarray, sample_rate: int, channels: int
+    ) -> np.ndarray:
         # OpenAI expects 16kHz mono audio
         if sample_rate != 16000 or channels != 1:
             # Resample to 16kHz
