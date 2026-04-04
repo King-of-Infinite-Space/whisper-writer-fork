@@ -193,6 +193,10 @@ available_backends:
       value: null
       type: str
       description: "A string used as an initial prompt to condition the transcription."
+    transcription_timeout:
+      value: 5.0
+      type: float
+      description: "Maximum time in seconds to wait for transcription to complete. If exceeded, the transcription is aborted."
   vosk:
     model_path:
       value: "./model"

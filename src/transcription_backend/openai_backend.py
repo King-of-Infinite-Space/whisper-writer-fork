@@ -76,23 +76,28 @@ class OpenAIBackend(TranscriptionBackendBase):
         byte_io.seek(0)
 
         try:
+            timeout = self.config.get("transcription_timeout", 5.0)
             response = self.client.audio.transcriptions.create(
                 model=self.config.get("model", "whisper-1"),
                 file=("audio.wav", byte_io, "audio/wav"),
                 language=language if language != "auto" else None,
                 prompt=self.config.get("initial_prompt"),
                 temperature=self.config.get("temperature", 0.0),
+                timeout=timeout,
             )
             return {
                 "raw_text": response.text,
-                "language": language,  # OpenAI doesn't return detected language
+                "language": language,
                 "error": "",
             }
         except Exception as e:
+            error_msg = str(e)
+            if "timed out" in error_msg.lower() or "timeout" in error_msg.lower():
+                error_msg = f"Transcription timed out after {self.config.get('transcription_timeout', 5.0)} seconds"
             return {
                 "raw_text": "",
                 "language": language,
-                "error": f"OpenAI transcription failed: {str(e)}",
+                "error": f"OpenAI transcription failed: {error_msg}",
             }
 
     def _prepare_audio_data(
