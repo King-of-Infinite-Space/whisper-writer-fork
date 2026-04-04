@@ -6,6 +6,7 @@ from PyQt6.QtCore import QObject, pyqtSignal
 
 class TrayIcon(QObject):
     open_settings = pyqtSignal()
+    restart_app = pyqtSignal()
     close_app = pyqtSignal()
 
     def __init__(self):
@@ -25,6 +26,10 @@ class TrayIcon(QObject):
         settings_action = QAction("Open Settings", app)
         settings_action.triggered.connect(self.open_settings.emit)
         tray_menu.addAction(settings_action)
+
+        restart_action = QAction("Restart", app)
+        restart_action.triggered.connect(self.restart_app.emit)
+        tray_menu.addAction(restart_action)
 
         exit_action = QAction("Exit", app)
         exit_action.triggered.connect(self.close_app.emit)

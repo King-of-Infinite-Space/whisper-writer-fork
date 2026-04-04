@@ -1,3 +1,5 @@
+import sys
+import os
 from PyQt6.QtWidgets import QApplication, QMessageBox
 from PyQt6.QtGui import QIcon
 
@@ -35,6 +37,7 @@ class UIManager:
         self.main_window.start_listening.connect(self.handle_start_listening)
         self.main_window.close_app.connect(self.initiate_close)
         self.tray_icon.open_settings.connect(self.settings_window.show)
+        self.tray_icon.restart_app.connect(self.initiate_restart)
         self.tray_icon.close_app.connect(self.initiate_close)
         self.event_bus.subscribe("quit_application", self.quit_application)
         self.event_bus.subscribe(
@@ -91,6 +94,11 @@ class UIManager:
         if not self.is_closing:
             self.is_closing = True
             self.event_bus.emit("close_app")
+
+    def initiate_restart(self):
+        """Restart the application to load code changes."""
+        self.event_bus.emit("close_app")
+        os.execv(sys.executable, [sys.executable] + sys.argv)
 
     def quit_application(self):
         """Quit the QApplication instance, effectively closing the application."""
