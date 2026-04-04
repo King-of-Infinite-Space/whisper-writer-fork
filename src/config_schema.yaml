@@ -28,10 +28,6 @@ global_options:
       - Window
       - Notification
     description: "Choose how to display status updates. 'None' disables all updates, 'Window' shows a status window, and 'Notification' uses desktop notifications. The 'Window' mode might steal focus on its appearance when running under Wayland, preventing keyboard output."
-  noise_on_completion:
-    value: false
-    type: bool
-    description: "Set to true to play a noise after the transcription has been typed out."
 
 # Profile definitions
 profiles:

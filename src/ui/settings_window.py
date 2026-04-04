@@ -220,7 +220,6 @@ class SettingsWindow(QWidget):
                 "input_backend",
                 "print_to_terminal",
                 "status_update_mode",
-                "noise_on_completion",
             ],
             "recording_options": [
                 "sound_device",
