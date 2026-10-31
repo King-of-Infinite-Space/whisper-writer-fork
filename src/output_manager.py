@@ -83,15 +83,22 @@ class OutputManager:
                 break
             time.sleep(0.01)
 
+        time.sleep(0.10)
         # Paste the text
         with self.keyboard.pressed(Key.ctrl):
+            time.sleep(0.08)
             self.keyboard.press("v")
+            time.sleep(0.10)
             self.keyboard.release("v")
+            time.sleep(0.08)
 
     def _typewrite_uinput_pyperclip(self, text):
         """Simulate typing using uinput and pyperclip with clipboard verification."""
-        # Save previous clipboard content
-        previous_clipboard = pyperclip.paste()
+        # Save previous clipboard content safely
+        try:
+            previous_clipboard = pyperclip.paste()
+        except Exception:
+            previous_clipboard = None
 
         # Copy desired text to clipboard
         pyperclip.copy(text)
@@ -102,13 +109,17 @@ class OutputManager:
                 break
             time.sleep(0.01)
 
-        time.sleep(0.02)
+        time.sleep(0.10)
         # Paste the text
         self.uinput_backend.paste()
-        
-        # Restore previous clipboard content
-        time.sleep(0.05)
-        pyperclip.copy(previous_clipboard)
+
+        # Restore previous clipboard content immediately after paste
+        if previous_clipboard and previous_clipboard != text:
+            time.sleep(0.08)
+            try:
+                pyperclip.copy(previous_clipboard)
+            except Exception:
+                pass
 
     def _typewrite_ydotool(self, text, interval):
         """Simulate typing using ydotool."""
@@ -366,16 +377,16 @@ class UinputBackend:
         v_code = self.KEY_CODES["v"]
         try:
             self._press_key(ctrl_code)
-            time.sleep(0.02)
+            time.sleep(0.08)
             try:
                 self._press_key(v_code)
-                time.sleep(0.05)
+                time.sleep(0.10)
             finally:
                 self._release_key(v_code)
-                time.sleep(0.02)
+                time.sleep(0.08)
         finally:
             self._release_key(ctrl_code)
-            time.sleep(0.01)
+            time.sleep(0.03)
 
     def cleanup(self):
         if self.uinput_fd:
