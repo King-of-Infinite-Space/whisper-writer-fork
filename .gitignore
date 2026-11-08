@@ -138,3 +138,4 @@ local/
 # Custom folders
 macros/
 postprocess/
+*.jsonl

@@ -8,6 +8,7 @@ from pynput.keyboard import Key, Controller as PynputController
 import pyperclip
 from config_manager import ConfigManager
 from event_bus import EventBus
+from env_utils import ensure_wayland_display
 
 
 class OutputManager:
@@ -43,6 +44,7 @@ class OutputManager:
         elif self.output_method == "uinput-pyperclip":
             self._typewrite_uinput_pyperclip(text)
         elif self.output_method == "pyperclip":
+            ensure_wayland_display()
             pyperclip.copy(text)
 
     def backspace(self, count: int):
@@ -74,14 +76,35 @@ class OutputManager:
 
     def _typewrite_pynput_pyperclip(self, text):
         """Simulate typing using pynput and pyperclip with clipboard verification."""
+        ensure_wayland_display()
         # Copy desired text to clipboard
         pyperclip.copy(text)
 
         # Wait until the system clipboard actually reflects the new text (race condition safeguard)
+        clipboard_matched = False
         for _ in range(50):  # up to 500ms total (50 * 10ms)
             if pyperclip.paste() == text:
+                clipboard_matched = True
                 break
             time.sleep(0.01)
+
+        if not clipboard_matched:
+            ensure_wayland_display(force_refresh=True)
+            try:
+                pyperclip.copy(text)
+                for _ in range(30):
+                    if pyperclip.paste() == text:
+                        clipboard_matched = True
+                        break
+                    time.sleep(0.01)
+            except Exception:
+                pass
+
+        if not clipboard_matched:
+            print(
+                "Warning: Clipboard does not match desired text before pasting. Aborting paste to prevent pasting stale content."
+            )
+            return
 
         time.sleep(0.10)
         # Paste the text
@@ -94,6 +117,7 @@ class OutputManager:
 
     def _typewrite_uinput_pyperclip(self, text):
         """Simulate typing using uinput and pyperclip with clipboard verification."""
+        ensure_wayland_display()
         # Save previous clipboard content safely
         try:
             previous_clipboard = pyperclip.paste()
@@ -104,10 +128,30 @@ class OutputManager:
         pyperclip.copy(text)
 
         # Wait until the system clipboard actually reflects the new text (race condition safeguard)
+        clipboard_matched = False
         for _ in range(50):  # up to 500ms total (50 * 10ms)
             if pyperclip.paste() == text:
+                clipboard_matched = True
                 break
             time.sleep(0.01)
+
+        if not clipboard_matched:
+            ensure_wayland_display(force_refresh=True)
+            try:
+                pyperclip.copy(text)
+                for _ in range(30):
+                    if pyperclip.paste() == text:
+                        clipboard_matched = True
+                        break
+                    time.sleep(0.01)
+            except Exception:
+                pass
+
+        if not clipboard_matched:
+            print(
+                "Warning: Clipboard does not match desired text before pasting. Aborting paste to prevent pasting stale content."
+            )
+            return
 
         time.sleep(0.10)
         # Paste the text
@@ -115,7 +159,7 @@ class OutputManager:
 
         # Restore previous clipboard content immediately after paste
         if previous_clipboard and previous_clipboard != text:
-            time.sleep(0.08)
+            time.sleep(0.25)
             try:
                 pyperclip.copy(previous_clipboard)
             except Exception:
