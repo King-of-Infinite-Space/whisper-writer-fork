@@ -36,6 +36,10 @@ class TranscriptionManager:
             from transcription_backend.vosk_backend import VoskBackend
 
             return VoskBackend
+        elif self.backend_type == "gemini":
+            from transcription_backend.gemini_backend import GeminiBackend
+
+            return GeminiBackend
         else:
             raise ValueError(f"Unsupported backend type: {self.backend_type}")
 

@@ -47,6 +47,7 @@ profiles:
         - faster_whisper
         - openai
         - vosk
+        - gemini
     backend:
       type: dict
       description: "Backend-specific options"
@@ -217,3 +218,35 @@ available_backends:
       value: false
       type: bool
       description: "If true, use streaming mode with partial results. If false, wait for complete audio before transcribing."
+  gemini:
+    model:
+      value: gemini-transcribe-1
+      type: str
+      description: "The Gemini transcription model to use (e.g. 'gemini-transcribe-1')."
+    base_url:
+      value: https://generativelanguage.googleapis.com
+      type: str
+      description: "The base URL for the Gemini API."
+    api_key:
+      value: null
+      type: str
+      description: "Your Gemini API key. If left empty, falls back to the GEMINI_API_KEY or GOOGLE_API_KEY environment variable."
+    mode:
+      value: verbatim
+      type: str
+      description: "Transcription mode: 'verbatim' for literal transcription, or 'smart' for filler removal, self-correction, and structured formatting."
+      options:
+        - verbatim
+        - smart
+    language_codes:
+      value: ""
+      type: str
+      description: "Optional comma-separated BCP-47 language codes (e.g. 'en-US, zh-CN'). Leave empty for automatic language detection and code-switching."
+    custom_vocabulary:
+      value: ""
+      type: str
+      description: "Optional comma-separated custom terms, acronyms, or proper nouns (up to 1,000) to bias recognition."
+    transcription_timeout:
+      value: 15.0
+      type: float
+      description: "Maximum time in seconds to wait for transcription to complete. If exceeded, the transcription is aborted."
