@@ -4,6 +4,29 @@ import stat
 import sys
 
 
+def load_env(env_file: str = ".env", override: bool = False):
+    """Load key=value pairs from a .env file into os.environ."""
+    if not os.path.exists(env_file):
+        return
+    with open(env_file, "r", encoding="utf-8") as file:
+        for line in file:
+            line = line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            key, value = line.split("=", 1)
+            key = key.strip()
+            value = value.strip()
+
+            if (value.startswith("'") and value.endswith("'")) or (
+                value.startswith('"') and value.endswith('"')
+            ):
+                value = value[1:-1]
+
+            value = os.path.expandvars(value)
+            if override or key not in os.environ:
+                os.environ[key] = value
+
+
 def ensure_wayland_display(force_refresh: bool = False) -> str | None:
     """Ensure WAYLAND_DISPLAY environment variable points to a valid, active Wayland socket.
 

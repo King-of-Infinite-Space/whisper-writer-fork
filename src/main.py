@@ -4,10 +4,11 @@ from ui.ui_manager import UIManager
 from application_controller import ApplicationController
 from event_bus import EventBus
 from config_manager import ConfigManager
-from env_utils import setup_linux_env
+from env_utils import load_env, setup_linux_env
 
 
 def main():
+    load_env()
     setup_linux_env()
     app = QApplication(sys.argv)
     app.setQuitOnLastWindowClosed(False)

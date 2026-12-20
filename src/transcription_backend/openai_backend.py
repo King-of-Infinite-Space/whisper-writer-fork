@@ -30,8 +30,12 @@ class OpenAIBackend(TranscriptionBackendBase):
 
         self.OpenAI = OpenAI
         self.config = options
-        api_key = self.config.get("api_key") or os.getenv("OPENAI_API_KEY")
-        base_url = self.config.get("base_url") or "https://api.openai.com/v1"
+        api_key = (self.config.get("api_key") or os.getenv("OPENAI_API_KEY") or "").strip()
+        base_url = (
+            self.config.get("base_url")
+            or os.getenv("OPENAI_BASE_URL")
+            or "https://api.openai.com/v1"
+        )
 
         if not api_key:
             raise RuntimeError(
