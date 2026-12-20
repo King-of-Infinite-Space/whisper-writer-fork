@@ -1,3 +1,4 @@
+import socket
 import subprocess
 import os
 import signal
@@ -20,6 +21,7 @@ class OutputManager:
         self.output_method = self.config.get("keyboard_simulator")
         self.dotool_process = None
         self.uinput_backend = None
+        self.fcitx5_backend = None
 
         if self.output_method == "pynput" or self.output_method == "pynput-pyperclip":
             self.keyboard = PynputController()
@@ -27,6 +29,18 @@ class OutputManager:
             self._initialize_dotool()
         elif self.output_method == "uinput" or self.output_method == "uinput-pyperclip":
             self.uinput_backend = UinputBackend(self.config)
+        elif self.output_method == "fcitx5":
+            self.fcitx5_backend = Fcitx5Backend()
+
+    def _ensure_uinput_fallback(self) -> bool:
+        """Lazily initialize UinputBackend for fallback when fcitx5 cannot commit."""
+        if self.uinput_backend is None:
+            try:
+                self.uinput_backend = UinputBackend(self.config)
+            except OSError as e:
+                print(f"Warning: Could not initialize uinput fallback: {e}")
+                return False
+        return True
 
     def typewrite(self, text):
         """Simulate typing the given text with the specified interval between keystrokes."""
@@ -43,6 +57,11 @@ class OutputManager:
             self.uinput_backend.typewrite(text, interval)
         elif self.output_method == "uinput-pyperclip":
             self._typewrite_uinput_pyperclip(text)
+        elif self.output_method == "fcitx5":
+            if not self.fcitx5_backend.typewrite(text):
+                print("fcitx5 commit unavailable (no focus or addon inactive); falling back to uinput-pyperclip")
+                if self._ensure_uinput_fallback():
+                    self._typewrite_uinput_pyperclip(text)
         elif self.output_method == "pyperclip":
             ensure_wayland_display()
             pyperclip.copy(text)
@@ -57,6 +76,10 @@ class OutputManager:
             self._backspace_dotool(count)
         elif self.output_method == "uinput" or self.output_method == "uinput-pyperclip":
             self.uinput_backend.backspace(count)
+        elif self.output_method == "fcitx5":
+            if not self.fcitx5_backend.backspace(count):
+                if self._ensure_uinput_fallback():
+                    self.uinput_backend.backspace(count)
         elif self.output_method == "pyperclip":
             pass
 
@@ -227,6 +250,57 @@ class OutputManager:
         if self.uinput_backend:
             self.uinput_backend.cleanup()
             self.uinput_backend = None
+
+
+class Fcitx5Backend:
+    """Commits text directly via the Whisper Writer fcitx5 addon Unix socket."""
+
+    SOCKET_NAME = "whisper-writer-fcitx5.sock"
+    TIMEOUT_SECONDS = 0.5
+
+    def __init__(self, socket_path: str | None = None):
+        if socket_path is not None:
+            self.socket_path = socket_path
+        else:
+            runtime_dir = os.environ.get("XDG_RUNTIME_DIR")
+            if runtime_dir:
+                self.socket_path = os.path.join(runtime_dir, self.SOCKET_NAME)
+            else:
+                self.socket_path = f"/tmp/whisper-writer-fcitx5-{os.getuid()}.sock"
+
+    def _send_command(self, payload: bytes) -> str | None:
+        if not os.path.exists(self.socket_path):
+            return None
+        try:
+            with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as sock:
+                sock.settimeout(self.TIMEOUT_SECONDS)
+                sock.connect(self.socket_path)
+                sock.sendall(payload)
+                sock.shutdown(socket.SHUT_WR)
+                chunks = []
+                while True:
+                    chunk = sock.recv(256)
+                    if not chunk:
+                        break
+                    chunks.append(chunk)
+                return b"".join(chunks).decode("utf-8", errors="replace").strip()
+        except OSError:
+            return None
+
+    def ping(self) -> bool:
+        return self._send_command(b"PING\n") == "OK"
+
+    def typewrite(self, text: str) -> bool:
+        if not text:
+            return True
+        payload = b"COMMIT\n" + text.encode("utf-8")
+        return self._send_command(payload) == "OK"
+
+    def backspace(self, count: int) -> bool:
+        if count <= 0:
+            return True
+        payload = f"BACKSPACE {int(count)}\n".encode("utf-8")
+        return self._send_command(payload) == "OK"
 
 
 class UinputBackend:

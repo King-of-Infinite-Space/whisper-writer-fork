@@ -92,7 +92,7 @@ profiles:
       keyboard_simulator:
         value: pynput
         type: str
-        description: "The method to use for simulating keyboard input.\npynput's support of Wayland is flawed.\nydotool and dotool require respective programs.\nuinput is the lightest (dependency-free) option."
+        description: "The method to use for simulating keyboard input.\npynput's support of Wayland is flawed.\nydotool and dotool require respective programs.\nuinput is the lightest (dependency-free) option.\nfcitx5 commits text directly via the fcitx5 addon and falls back to uinput-pyperclip when no input context is focused."
         options:
           - pynput
           - ydotool
@@ -100,6 +100,7 @@ profiles:
           - uinput
           - pynput-pyperclip
           - uinput-pyperclip
+          - fcitx5
           - pyperclip
 
 
