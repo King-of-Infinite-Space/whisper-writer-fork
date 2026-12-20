@@ -87,7 +87,15 @@ class AudioManager:
         finally:
             self._cleanup_audio_resources(stream, debug_wav_file)
 
-        if not context.profile.is_streaming:
+        if context.profile.is_streaming:
+            if recording:
+                self._push_audio_chunk(
+                    context,
+                    np.array(recording, dtype=np.float32),
+                    audio_config["sample_rate"],
+                    audio_config["channels"],
+                )
+        else:
             self._process_non_streaming_audio(
                 context, audio_config, recording, speech_detected
             )

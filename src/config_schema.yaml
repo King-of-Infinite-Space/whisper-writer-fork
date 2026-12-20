@@ -250,3 +250,15 @@ available_backends:
       value: 15.0
       type: float
       description: "Maximum time in seconds to wait for transcription to complete. If exceeded, the transcription is aborted."
+    use_streaming:
+      value: false
+      type: bool
+      description: "If true, stream audio in real time over WebSockets using Gemini Live Transcribe (gemini-transcribe-live-1)."
+    live_model:
+      value: gemini-transcribe-live-1
+      type: str
+      description: "Streaming Only: The Gemini Live transcription model to use when use_streaming is true."
+    emit_interim:
+      value: false
+      type: bool
+      description: "Streaming Only: If true, emit interim partial transcripts while speaking. Keep false when using LLM post-processing."

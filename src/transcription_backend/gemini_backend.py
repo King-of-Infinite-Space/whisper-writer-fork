@@ -1,7 +1,12 @@
 import base64
 import io
+import json
 import os
-from typing import Any, Dict, List
+import queue
+import threading
+import time
+from typing import Any, Dict, Generator, List, Optional
+from urllib.parse import urlencode
 
 import numpy as np
 import soundfile as sf
@@ -14,6 +19,8 @@ from transcription_backend.transcription_backend_base import TranscriptionBacken
 class GeminiBackend(TranscriptionBackendBase):
     DEFAULT_BASE_URL = "https://generativelanguage.googleapis.com"
     DEFAULT_MODEL = "gemini-transcribe-1"
+    DEFAULT_LIVE_MODEL = "gemini-transcribe-live-1"
+    LIVE_WS_PATH = "/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent"
 
     def __init__(self):
         self.httpx = None
@@ -264,6 +271,274 @@ class GeminiBackend(TranscriptionBackendBase):
             raise ValueError(f"Unsupported audio format: {audio_data.dtype}")
 
         return audio_data
+
+    def get_preferred_streaming_chunk_size(self) -> Optional[int]:
+        return 1600
+
+    def _get_live_ws_url(self) -> str:
+        ws_base = self.base_url
+        if ws_base.startswith("https://"):
+            ws_base = "wss://" + ws_base[len("https://") :]
+        elif ws_base.startswith("http://"):
+            ws_base = "ws://" + ws_base[len("http://") :]
+        query = urlencode({"key": self.api_key})
+        return f"{ws_base}{self.LIVE_WS_PATH}?{query}"
+
+    def _build_live_setup_message(self, language: str = "auto") -> Dict[str, Any]:
+        live_model = (
+            self.config.get("live_model") or self.DEFAULT_LIVE_MODEL
+        ).strip()
+        if not live_model.startswith("models/"):
+            live_model = f"models/{live_model}"
+
+        transcription_cfg: Dict[str, Any] = {}
+        language_codes = self._parse_csv_option(self.config.get("language_codes"))
+        if not language_codes and language and language != "auto":
+            language_codes = [language]
+        if language_codes:
+            transcription_cfg["languageCodes"] = language_codes
+
+        custom_vocabulary = self._parse_csv_option(
+            self.config.get("custom_vocabulary")
+        )
+        if custom_vocabulary:
+            transcription_cfg["customVocabulary"] = custom_vocabulary[:1000]
+
+        mode = (self.config.get("mode") or "verbatim").strip().upper()
+        if mode in ("VERBATIM", "SMART"):
+            transcription_cfg["mode"] = mode
+
+        return {
+            "setup": {
+                "model": live_model,
+                "generationConfig": {
+                    "responseModalities": ["TEXT"],
+                },
+                "realtimeInputConfig": {
+                    "automaticActivityDetection": {
+                        "disabled": True,
+                    }
+                },
+                "inputAudioTranscription": transcription_cfg,
+            }
+        }
+
+    def _prepare_pcm16_bytes(
+        self, audio_data: np.ndarray, sample_rate: int, channels: int
+    ) -> bytes:
+        prepared = self._prepare_audio_data(audio_data, sample_rate, channels)
+        if len(prepared) == 0:
+            return b""
+        pcm16 = np.clip(prepared * 32767.0, -32768, 32767).astype("<i2")
+        return pcm16.tobytes()
+
+    def process_stream(
+        self, audio_queue: queue.Queue, stop_event: threading.Event
+    ) -> Generator[Dict[str, Any], None, None]:
+        if not self._initialized:
+            yield {
+                "raw_text": "",
+                "language": "auto",
+                "error": "Gemini client not initialized",
+                "is_utterance_end": True,
+            }
+            return
+
+        try:
+            from websockets.sync.client import connect as ws_connect
+        except ImportError as e:
+            yield {
+                "raw_text": "",
+                "language": "auto",
+                "error": f"Failed to import websockets: {e}. Install it with `uv pip install websockets`.",
+                "is_utterance_end": True,
+            }
+            while not stop_event.is_set():
+                try:
+                    if audio_queue.get(timeout=0.1) is None:
+                        break
+                except queue.Empty:
+                    continue
+            return
+
+        timeout = float(self.config.get("transcription_timeout", 15.0))
+        emit_interim = bool(self.config.get("emit_interim", False))
+        mode = (self.config.get("mode") or "verbatim").strip().upper()
+        ws_url = self._get_live_ws_url()
+
+        out_queue: queue.Queue = queue.Queue()
+        audio_ended = threading.Event()
+        turn_done = threading.Event()
+        final_parts: List[str] = []
+        last_interim = [""]
+        recv_error: List[str] = []
+        last_language = "auto"
+
+        try:
+            with ws_connect(
+                ws_url,
+                open_timeout=timeout,
+                close_timeout=5.0,
+                max_size=None,
+            ) as ws:
+                ws.send(json.dumps(self._build_live_setup_message(last_language)))
+
+                # Wait for setupComplete before streaming audio
+                setup_deadline = time.monotonic() + timeout
+                while True:
+                    remaining = setup_deadline - time.monotonic()
+                    if remaining <= 0:
+                        raise TimeoutError("Timed out waiting for Gemini Live setupComplete")
+                    raw_msg = ws.recv(timeout=remaining)
+                    if isinstance(raw_msg, bytes):
+                        raw_msg = raw_msg.decode("utf-8", errors="replace")
+                    msg = json.loads(raw_msg)
+                    if "setupComplete" in msg:
+                        break
+
+                ws.send(json.dumps({"realtimeInput": {"activityStart": {}}}))
+
+                def receiver():
+                    try:
+                        while True:
+                            try:
+                                raw_msg = ws.recv(timeout=0.5)
+                            except TimeoutError:
+                                if stop_event.is_set() or (
+                                    audio_ended.is_set() and turn_done.is_set()
+                                ):
+                                    break
+                                continue
+
+                            if isinstance(raw_msg, bytes):
+                                raw_msg = raw_msg.decode("utf-8", errors="replace")
+                            msg = json.loads(raw_msg)
+                            sc = msg.get("serverContent")
+                            if not isinstance(sc, dict):
+                                continue
+
+                            interim = sc.get("interimInputTranscription")
+                            if isinstance(interim, dict) and isinstance(
+                                interim.get("text"), str
+                            ):
+                                last_interim[0] = interim["text"]
+                                if emit_interim:
+                                    out_queue.put(
+                                        {
+                                            "raw_text": last_interim[0],
+                                            "language": last_language,
+                                            "error": "",
+                                            "is_utterance_end": False,
+                                        }
+                                    )
+
+                            final_tr = sc.get("inputTranscription")
+                            if isinstance(final_tr, dict):
+                                text = final_tr.get("text") or ""
+                                if mode == "SMART":
+                                    final_parts[:] = [text]
+                                elif text:
+                                    final_parts.append(text)
+
+                            if (
+                                sc.get("turnComplete")
+                                or sc.get("generationComplete")
+                            ) and audio_ended.is_set():
+                                turn_done.set()
+                                break
+                    except Exception as e:
+                        # Normal closure after turn_done is expected
+                        if not turn_done.is_set() and not stop_event.is_set():
+                            recv_error.append(str(e))
+                        turn_done.set()
+
+                recv_thread = threading.Thread(target=receiver, daemon=True)
+                recv_thread.start()
+
+                sent_audio = False
+                while not stop_event.is_set():
+                    while not out_queue.empty():
+                        yield out_queue.get_nowait()
+
+                    try:
+                        audio_data = audio_queue.get(timeout=0.05)
+                    except queue.Empty:
+                        continue
+
+                    if audio_data is None:
+                        break
+
+                    last_language = audio_data.get("language", "auto")
+                    pcm_bytes = self._prepare_pcm16_bytes(
+                        audio_data["audio_chunk"],
+                        audio_data.get("sample_rate", 16000),
+                        audio_data.get("channels", 1),
+                    )
+                    if pcm_bytes:
+                        ws.send(
+                            json.dumps(
+                                {
+                                    "realtimeInput": {
+                                        "audio": {
+                                            "data": base64.b64encode(pcm_bytes).decode(
+                                                "ascii"
+                                            ),
+                                            "mimeType": "audio/pcm;rate=16000",
+                                        }
+                                    }
+                                }
+                            )
+                        )
+                        sent_audio = True
+
+                audio_ended.set()
+                if sent_audio and not stop_event.is_set():
+                    ws.send(json.dumps({"realtimeInput": {"activityEnd": {}}}))
+
+                    deadline = time.monotonic() + timeout
+                    while not turn_done.is_set() and not stop_event.is_set():
+                        while not out_queue.empty():
+                            yield out_queue.get_nowait()
+                        if time.monotonic() >= deadline:
+                            recv_error.append(
+                                f"Gemini Live transcription timed out after {timeout} seconds"
+                            )
+                            break
+                        turn_done.wait(timeout=0.05)
+
+                while not out_queue.empty():
+                    yield out_queue.get_nowait()
+
+                turn_done.set()
+
+            recv_thread.join(timeout=2.0)
+
+            if recv_error and not final_parts:
+                yield {
+                    "raw_text": "",
+                    "language": last_language,
+                    "error": f"Gemini Live transcription failed: {recv_error[0]}",
+                    "is_utterance_end": True,
+                }
+                return
+
+            final_text = "".join(final_parts).strip()
+            if not final_text and last_interim[0]:
+                final_text = last_interim[0].strip()
+
+            yield {
+                "raw_text": final_text,
+                "language": last_language,
+                "error": "",
+                "is_utterance_end": True,
+            }
+        except Exception as e:
+            yield {
+                "raw_text": "",
+                "language": last_language,
+                "error": f"Gemini Live transcription failed: {str(e)}",
+                "is_utterance_end": True,
+            }
 
     def cleanup(self):
         if self.client:
